@@ -38,8 +38,10 @@ ENV HOME=/home/appuser
 EXPOSE 8000
 
 # Reflex /_health pings the DB and mounts nothing; safe for orchestration.
+# Render and similar hosts inject PORT, so honour it here too.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-    CMD curl -fsS http://localhost:8000/_health || exit 1
+    CMD curl -fsS "http://localhost:${PORT:-8000}/_health" || exit 1
 
 # Prod mode serves the compiled frontend + API + websockets on one port.
-CMD ["reflex", "run", "--env", "prod", "--backend-host", "0.0.0.0"]
+# $PORT is injected by container hosts (Render/Railway); fall back to 8000 locally.
+CMD ["sh", "-c", "reflex run --env prod --backend-host 0.0.0.0 --backend-port ${PORT:-8000}"]

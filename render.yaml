@@ -1,0 +1,32 @@
+# Render blueprint for AgriLedger.
+# Import this repo at https://dashboard.render.com/blueprints — Render creates
+# the web service from ./Dockerfile and prompts for the secret env vars below.
+services:
+  - type: web
+    name: agriledger
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /_health
+    autoDeployTrigger: commit
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: MONGODB_DATABASE
+        value: agriledger
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      # Secrets: enter these in the Render dashboard, never in git.
+      - key: SECRET_KEY
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
