@@ -6,6 +6,7 @@ mirror ``app/database/models.py`` exactly, so rows created through the API are
 indistinguishable from rows created through the UI.
 """
 
+import asyncio
 import re
 import uuid
 from typing import Optional
@@ -24,8 +25,8 @@ from app.middleware.rate_limiter import RateLimitMiddleware, SecurityHeadersMidd
 from app.security import (
     create_access_token,
     decode_access_token,
-    hash_password,
-    verify_password,
+    hash_password_async,
+    verify_password_async,
 )
 
 APP_VERSION = "1.0.0"
@@ -211,13 +212,15 @@ async def register_user(user: UserCreate, db: AsyncIOMotorDatabase = Depends(get
     new_user = {
         "name": user.name.strip(),
         "email": email,
-        "password": hash_password(user.password),
+        "password": await hash_password_async(user.password),
         "role": "viewer",
         "farm_id": str(uuid.uuid4()),
         "phone": None,
         "is_active": True,
     }
     await db.users.insert_one(new_user)
+    # Drop any cached miss for this email so crud reads see the new account.
+    crud.invalidate_user_cache(email)
     return UserOut(
         name=new_user["name"],
         email=new_user["email"],
@@ -230,7 +233,7 @@ async def register_user(user: UserCreate, db: AsyncIOMotorDatabase = Depends(get
 async def login(creds: LoginRequest, db: AsyncIOMotorDatabase = Depends(get_db)):
     _validate_email(creds.email)
     user = await db.users.find_one({"email": creds.email.strip().lower()})
-    if not user or not verify_password(creds.password, user.get("password", "")):
+    if not user or not await verify_password_async(creds.password, user.get("password", "")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -367,9 +370,8 @@ async def list_transactions(
     current_user: dict = Depends(get_current_user),
 ):
     farm_id = current_user.get("farm_id") or current_user.get("email")
-    transactions = await crud.get_all_transactions(farm_id)
-    if type:
-        transactions = [t for t in transactions if t.get("type") == type]
+    # Push the type filter down to MongoDB instead of fetching everything.
+    transactions = await crud.get_all_transactions(farm_id, type=type)
     return transactions
 
 
@@ -448,10 +450,13 @@ async def add_milk_sale(
 @app.get("/api/summary")
 async def get_summary(current_user: dict = Depends(get_current_user)):
     farm_id = current_user.get("farm_id") or current_user.get("email")
-    cattle = await crud.get_all_cattle(farm_id)
-    crops = await crud.get_all_crops(farm_id)
-    transactions = await crud.get_all_transactions(farm_id)
-    milk_sales = await crud.get_all_milk_sales(farm_id)
+    # Four independent reads — run concurrently.
+    cattle, crops, transactions, milk_sales = await asyncio.gather(
+        crud.get_all_cattle(farm_id),
+        crud.get_all_crops(farm_id),
+        crud.get_all_transactions(farm_id),
+        crud.get_all_milk_sales(farm_id),
+    )
 
     total_income = sum(
         float(t.get("amount", 0) or 0) for t in transactions if t.get("type") == "income"
@@ -681,9 +686,12 @@ async def ai_chat(
     data: AIChatRequest, current_user: dict = Depends(get_current_user)
 ):
     farm_id = current_user.get("farm_id") or current_user.get("email")
-    cattle = await crud.get_all_cattle(farm_id)
-    crops = await crud.get_all_crops(farm_id)
-    transactions = await crud.get_all_transactions(farm_id)
+    # Three independent reads — run concurrently.
+    cattle, crops, transactions = await asyncio.gather(
+        crud.get_all_cattle(farm_id),
+        crud.get_all_crops(farm_id),
+        crud.get_all_transactions(farm_id),
+    )
 
     prompt = data.prompt.strip()
 

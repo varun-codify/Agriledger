@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 from typing import Literal
 
@@ -192,11 +193,18 @@ class TransactionState(rx.State):
 
     @rx.event
     async def fetch_transactions(self):
-        """Fetch all transactions from DB"""
+        """Fetch transactions, coconut sales and milk sales concurrently."""
         auth = await self.get_state(AuthState)
-        self.transactions = await crud.get_all_transactions(farm_id=auth.farm_id)
-        self.coconut_sales = await crud.get_all_coconut_sales(farm_id=auth.farm_id)
-        self.milk_sales = await crud.get_all_milk_sales(farm_id=auth.farm_id)
+        # Three independent collections — run the DB round-trips in parallel
+        # instead of one after another.
+        transactions, coconut_sales, milk_sales = await asyncio.gather(
+            crud.get_all_transactions(farm_id=auth.farm_id),
+            crud.get_all_coconut_sales(farm_id=auth.farm_id),
+            crud.get_all_milk_sales(farm_id=auth.farm_id),
+        )
+        self.transactions = transactions
+        self.coconut_sales = coconut_sales
+        self.milk_sales = milk_sales
 
     @rx.event
     def modify_amount(self, value: int):
@@ -214,56 +222,56 @@ class TransactionState(rx.State):
     # ── Field setters for Coconut/Milk sale detail steps ────────────────────
 
     @rx.event
-    def set_coconut_count(self, value: str):
+    def set_coconut_count(self, value: str | float):
         try:
             self.coconut_count = max(0, round(float(value or 0)))
         except ValueError:
             self.coconut_count = 0
 
     @rx.event
-    def set_price_per_coconut(self, value: str):
+    def set_price_per_coconut(self, value: str | float):
         try:
             self.price_per_coconut = max(0.0, float(value or 0))
         except ValueError:
             self.price_per_coconut = 0.0
 
     @rx.event
-    def set_liters(self, value: str):
+    def set_liters(self, value: str | float):
         try:
             self.liters = max(0.0, float(value or 0))
         except ValueError:
             self.liters = 0.0
 
     @rx.event
-    def set_fat_percentage(self, value: str):
+    def set_fat_percentage(self, value: str | float):
         try:
             self.fat_percentage = max(0.0, float(value or 0))
         except ValueError:
             self.fat_percentage = 0.0
 
     @rx.event
-    def set_snf_percentage(self, value: str):
+    def set_snf_percentage(self, value: str | float):
         try:
             self.snf_percentage = max(0.0, float(value or 0))
         except ValueError:
             self.snf_percentage = 0.0
 
     @rx.event
-    def set_clr(self, value: str):
+    def set_clr(self, value: str | float):
         try:
             self.clr = max(0.0, float(value or 0))
         except ValueError:
             self.clr = 0.0
 
     @rx.event
-    def set_water_ratio(self, value: str):
+    def set_water_ratio(self, value: str | float):
         try:
             self.water_ratio = max(0.0, float(value or 0))
         except ValueError:
             self.water_ratio = 0.0
 
     @rx.event
-    def set_rate_per_liter(self, value: str):
+    def set_rate_per_liter(self, value: str | float):
         try:
             self.rate_per_liter = max(0.0, float(value or 0))
         except ValueError:

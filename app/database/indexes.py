@@ -27,18 +27,23 @@ async def create_indexes(db) -> None:
         # Family members collection
         await db.family_members.create_index("farm_id")
         await db.family_members.create_index("email")
-        logger.info("Created indexes: family_members.farm_id, email")
+        # update_family_member_status filters on id -> avoid full scans
+        await db.family_members.create_index("id")
+        logger.info("Created indexes: family_members.farm_id, email, id")
 
         # Cattle collection
         await db.cattle.create_index([("farm_id", 1), ("animal_type", 1)])
         await db.cattle.create_index([("farm_id", 1), ("health_status", 1)])
         await db.cattle.create_index([("farm_id", 1), ("is_active", 1)])
-        logger.info("Created indexes: cattle (farm_id, animal_type/health_status/is_active)")
+        # id-keyed updates/deletes (update_cattle, etc.) -> avoid full scans
+        await db.cattle.create_index("id")
+        logger.info("Created indexes: cattle (farm_id, animal_type/health_status/is_active, id)")
 
         # Crops collection
         await db.crops.create_index([("farm_id", 1), ("status", 1)])
         await db.crops.create_index([("farm_id", 1), ("planting_date", 1)])
-        logger.info("Created indexes: crops (farm_id, status/planting_date)")
+        await db.crops.create_index("id")
+        logger.info("Created indexes: crops (farm_id, status/planting_date, id)")
 
         # Transactions collection
         await db.transactions.create_index([("farm_id", 1), ("date", -1)])
@@ -56,6 +61,7 @@ async def create_indexes(db) -> None:
         await db.milk_sales.create_index([("farm_id", 1), ("animal_id", 1)])
         await db.milk_sales.create_index([("farm_id", 1), ("buyer", 1)])
         await db.milk_sales.create_index([("farm_id", 1), ("payment_status", 1)])
+        await db.milk_sales.create_index("id")
         await db.milk_rate_tables.create_index([("farm_id", 1), ("society", 1)])
         logger.info(
             "Created indexes: milk_sales (farm_id, date/animal_id/buyer/payment_status); milk_rate_tables (farm_id, society)"
@@ -70,14 +76,19 @@ async def create_indexes(db) -> None:
         await db.breeding_cycles.create_index(
             [("farm_id", 1), ("expected_calving_date", 1)]
         )
-        logger.info("Created indexes: breeding_cycles (farm_id, cattle_id/status/dates)")
+        await db.breeding_cycles.create_index("id")
+        logger.info("Created indexes: breeding_cycles (farm_id, cattle_id/status/dates, id)")
 
         # Feed collections
         await db.feed_types.create_index([("farm_id", 1)])
+        await db.feed_types.create_index("id")
         await db.feed_stock.create_index([("farm_id", 1), ("feed_type_id", 1)])
+        await db.feed_stock.create_index("id")
         await db.feed_consumptions.create_index([("farm_id", 1), ("date", -1)])
         await db.feed_consumptions.create_index([("farm_id", 1), ("animal_id", 1)])
+        await db.feed_consumptions.create_index("id")
         await db.feeding_plans.create_index([("farm_id", 1), ("category", 1)])
+        await db.feeding_plans.create_index("id")
         await db.feed_sync_markers.create_index([("farm_id", 1), ("key", 1)])
         logger.info(
             "Created indexes: feed_types, feed_stock, feed_consumptions, feeding_plans, feed_sync_markers"

@@ -5,6 +5,7 @@ API (app/api.py). bcrypt is required — there is no fallback; a missing
 bcrypt fails fast at import time instead of silently downgrading.
 """
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -28,6 +29,16 @@ def verify_password(password: str, hashed: str) -> bool:
     except ValueError:
         # Malformed hash (e.g. a legacy unsalted value) never matches.
         return False
+
+
+async def hash_password_async(password: str) -> str:
+    """Async ``hash_password``: run bcrypt in a thread so it never blocks the event loop."""
+    return await asyncio.to_thread(hash_password, password)
+
+
+async def verify_password_async(password: str, hashed: str) -> bool:
+    """Async ``verify_password``: run bcrypt in a thread so it never blocks the event loop."""
+    return await asyncio.to_thread(verify_password, password, hashed)
 
 
 def create_access_token(email: str, expires_seconds: int | None = None) -> str:

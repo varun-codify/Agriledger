@@ -148,3 +148,71 @@ class AppDataState(rx.State):
         tx_state = await self.get_state(TransactionState)
         await tx_state.fetch_transactions()
         return None
+
+    async def _hydrate_farm(self):
+        """Shared auth hydration for lighter page loaders.
+
+        Returns ``(farm_id, redirect)`` — ``redirect`` is a ``rx.redirect``
+        when not logged in, else ``None``. ``farm_id`` may be empty. Callers
+        gather ``SettingsState.fetch_farm_settings`` (reads the app-shell farm
+        name; cached server-side) concurrently with their own data loads.
+        """
+        auth = await self.get_state(AuthState)
+        if not auth.is_logged_in:
+            return None, rx.redirect("/login")
+        await auth.hydrate_user()
+        if not auth.farm_id:
+            return None, None
+        return auth.farm_id, None
+
+    @rx.event
+    async def load_transactions_data(self):
+        """Transactions page: only transactions are needed (no feed/breeding)."""
+        self.is_loading = True
+        try:
+            farm_id, redirect = await self._hydrate_farm()
+            if redirect is not None:
+                return redirect
+            if not farm_id:
+                return None
+            tx_state = await self.get_state(TransactionState)
+            settings_state = await self.get_state(SettingsState)
+            # Independent reads — concurrent.
+            results = await asyncio.gather(
+                tx_state.fetch_transactions(),
+                settings_state.fetch_farm_settings(),
+                return_exceptions=True,
+            )
+            for result in results:
+                if isinstance(result, Exception):
+                    logger.exception("Transactions load partially failed: %s", result)
+            return None
+        finally:
+            self.is_loading = False
+
+    @rx.event
+    async def load_milk_data(self):
+        """Milk page: transactions + cattle (for the animal picker) only."""
+        self.is_loading = True
+        try:
+            farm_id, redirect = await self._hydrate_farm()
+            if redirect is not None:
+                return redirect
+            if not farm_id:
+                return None
+            tx_state = await self.get_state(TransactionState)
+            cattle_state = await self.get_state(CattleState)
+            settings_state = await self.get_state(SettingsState)
+            # Independent loads — concurrent. Different collections.
+            results = await asyncio.gather(
+                tx_state.fetch_transactions(),
+                cattle_state.fetch_cattle_list(),
+                settings_state.fetch_farm_settings(),
+                return_exceptions=True,
+            )
+            for result in results:
+                if isinstance(result, Exception):
+                    logger.exception("Milk page load partially failed: %s", result)
+            return None
+        finally:
+            self.is_loading = False

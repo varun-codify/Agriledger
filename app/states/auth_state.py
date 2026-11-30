@@ -7,7 +7,12 @@ import reflex as rx
 from app.database import crud
 from app.database.crud import DatabaseUnavailableError
 from app.database.models import User
-from app.security import create_access_token, decode_access_token, hash_password, verify_password
+from app.security import (
+    create_access_token,
+    decode_access_token,
+    hash_password_async,
+    verify_password_async,
+)
 
 MAX_FAILED_ATTEMPTS = 5
 LOCKOUT_SECONDS = 900
@@ -185,7 +190,8 @@ class AuthState(rx.State):
                 )
                 self.error_message = "User with this email already exists."
                 return
-            hashed_pw = hash_password(password)
+            # bcrypt is CPU-heavy; run it in a thread, off the event loop.
+            hashed_pw = await hash_password_async(password)
             # If the farm owner added this email as a family member, the new
             # account joins that farm instead of creating a brand-new one.
             pending_invite = await crud.get_family_member_by_email(email)
@@ -248,7 +254,8 @@ class AuthState(rx.State):
                     "Too many failed attempts. Try again in a few minutes."
                 )
                 return
-            if verify_password(password, user.get("password", "")):
+            # bcrypt is CPU-heavy; run it in a thread, off the event loop.
+            if await verify_password_async(password, user.get("password", "")):
                 _clear_failures(email)
                 self._start_session(user)
                 return rx.redirect("/dashboard")

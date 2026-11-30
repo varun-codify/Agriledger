@@ -83,7 +83,7 @@ class DiseaseScannerState(rx.State):
         self.excess_nitrogen = val
 
     @rx.event
-    def set_followup_area_pct(self, val: str):
+    def set_followup_area_pct(self, val: str | float):
         try:
             self.followup_affected_area_pct = float(val)
         except ValueError:

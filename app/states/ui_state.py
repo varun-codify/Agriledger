@@ -27,8 +27,12 @@ class UIState(rx.State):
     @rx.event
     def init_theme(self):
         """Sync ``dark_mode`` state with the class already applied by ag_patch.js."""
+        # IIFE: a bare top-level ``return`` is a SyntaxError inside the
+        # ``eval`` that ``call_script`` uses, so the callback would never run.
         return rx.call_script(
-            "return document.documentElement.classList.contains('dark');",
+            "(function () {"
+            " return document.documentElement.classList.contains('dark');"
+            "})()",
             callback=UIState.set_dark_mode,
         )
 
@@ -109,7 +113,11 @@ class UIState(rx.State):
         # mount, and stacking fresh window listeners + timers each time would be
         # wasteful. The shared promise is cleared when it settles, so a later
         # navigation can still pick up a newly captured prompt.
+        # Wrapped in an IIFE: ``call_script`` code is ``eval``'d, and a bare
+        # top-level ``return`` is a SyntaxError there (the callback would never
+        # fire and the install button would never appear).
         return rx.call_script(
+            "(function () {"
             "if (!window.__agriledgerInstallCheck) {"
             " window.__agriledgerInstallCheck = new Promise((resolve) => {"
             "  const installed = window.matchMedia &&"
@@ -131,7 +139,8 @@ class UIState(rx.State):
             "  window.addEventListener('appinstalled', onInstalled);"
             " });"
             "}"
-            "return window.__agriledgerInstallCheck;",
+            "return window.__agriledgerInstallCheck;"
+            "})()",
             callback=UIState.set_install_available,
         )
 

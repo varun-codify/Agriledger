@@ -81,27 +81,27 @@ class MilkState(rx.State):
         self.society = value
 
     @rx.event
-    def set_liters(self, value: str):
+    def set_liters(self, value: str | float):
         self.liters = self._to_float(value, 0.0, 100000.0)
 
     @rx.event
-    def set_fat_percentage(self, value: str):
+    def set_fat_percentage(self, value: str | float):
         self.fat_percentage = self._to_float(value, 0.0, 10.0)
 
     @rx.event
-    def set_snf_percentage(self, value: str):
+    def set_snf_percentage(self, value: str | float):
         self.snf_percentage = self._to_float(value, 6.0, 12.0)
 
     @rx.event
-    def set_clr(self, value: str):
+    def set_clr(self, value: str | float):
         self.clr = self._to_float(value, 0.0, 40.0)
 
     @rx.event
-    def set_rate_per_liter(self, value: str):
+    def set_rate_per_liter(self, value: str | float):
         self.rate_per_liter = self._to_float(value, 0.0, 10000.0)
 
     @rx.event
-    def set_amount(self, value: str):
+    def set_amount(self, value: str | float):
         self.amount = self._to_float(value, 0.0, 10000000.0)
 
     @rx.event
@@ -309,13 +309,13 @@ class MilkState(rx.State):
             self.rate_saved = False
 
     @rx.event
-    def set_slab_fat(self, index: int, value: str):
+    def set_slab_fat(self, index: int, value: str | float):
         if 0 <= index < len(self.rate_slabs):
             self.rate_slabs[index]["fat_min"] = self._to_float(value, 0.0, 20.0)
             self.rate_saved = False
 
     @rx.event
-    def set_slab_rate(self, index: int, value: str):
+    def set_slab_rate(self, index: int, value: str | float):
         if 0 <= index < len(self.rate_slabs):
             self.rate_slabs[index]["rate"] = self._to_float(value, 0.0, 10000.0)
             self.rate_saved = False

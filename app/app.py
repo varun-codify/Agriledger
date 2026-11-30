@@ -502,7 +502,10 @@ app = rx.App(
         rx.el.link(rel="apple-touch-icon", href="/apple-touch-icon-180.png"),
         rx.el.meta(name="apple-mobile-web-app-capable", content="yes"),
         rx.el.meta(name="apple-mobile-web-app-status-bar-style", content="default"),
-        rx.script(
+        # NOTE: use ``rx.el.script`` (a real <script> tag), not ``rx.script``.
+        # ``rx.script`` is wrapped in <Helmet>, which this React Router SPA
+        # runtime never renders, so the script would silently never run.
+        rx.el.script(
             "if ('serviceWorker' in navigator) {"
             " window.addEventListener('load', function() {"
             " navigator.serviceWorker.register('/sw.js').catch(function() {});"
@@ -511,7 +514,7 @@ app = rx.App(
         ),
         # If the window crosses into desktop (>= md), the mobile drawer is
         # hidden by CSS — make sure any scroll lock it applied is released.
-        rx.script(
+        rx.el.script(
             "window.matchMedia('(min-width: 768px)').addEventListener("
             " 'change', function(e) {"
             "  if (e.matches) { document.body.style.overflow = ''; }"
@@ -519,7 +522,7 @@ app = rx.App(
         ),
         # Capture the browser's install prompt so we can show it on demand
         # (suppressing the automatic mini-infobar) from an in-app button.
-        rx.script(
+        rx.el.script(
             "window.addEventListener('beforeinstallprompt', function(e) {"
             " e.preventDefault();"
             " window.__agriledgerDeferredPrompt = e;"
@@ -527,6 +530,19 @@ app = rx.App(
             "window.addEventListener('appinstalled', function() {"
             " window.__agriledgerDeferredPrompt = null;"
             "});"
+            # prompt() only works inside the click's user activation. A Reflex
+            # on_click round-trips to the server first, so by the time the
+            # callback runs the gesture is gone; call it here, synchronously,
+            # while the browser still honours it. React's on_click then fires
+            # as usual (UIState.install_app hides the button).
+            "window.addEventListener('click', function(e) {"
+            " var el = e.target && e.target.closest ?"
+            "  e.target.closest('[data-agriledger-install]') : null;"
+            " if (!el || !window.__agriledgerDeferredPrompt) return;"
+            " var p = window.__agriledgerDeferredPrompt;"
+            " window.__agriledgerDeferredPrompt = null;"
+            " try { p.prompt().catch(function() {}); } catch (err) {}"
+            "}, true);"
         ),
     ],
 )
@@ -615,7 +631,7 @@ app.add_page(
 app.add_page(
     milk_page,
     route="/milk",
-    on_load=[AuthState.require_login, AppDataState.load_page_data],
+    on_load=[AuthState.require_login, AppDataState.load_milk_data],
 )
 app.add_page(
     reports_page,
@@ -630,7 +646,7 @@ app.add_page(
 app.add_page(
     transactions_page,
     route="/transactions",
-    on_load=[AuthState.require_login, AppDataState.load_page_data],
+    on_load=[AuthState.require_login, AppDataState.load_transactions_data],
 )
 
 # Routes that were consolidated into other pages still work for old links —

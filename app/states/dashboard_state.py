@@ -298,14 +298,14 @@ class DashboardState(rx.State):
         today = datetime.date.today()
         for sale in ts.coconut_sales:
             sale_date = self._parse_date(sale.get("date"))
-            if sale_date is None or (
-                (today.year - sale_date.year) * 12
-                + (today.month - sale_date.month)
-            ) >= 6:
+            if sale_date is None:
                 continue
-                month_key = sale_date.strftime("%b %Y")
-                sales_by_month[month_key]["volume"] += sale["coconut_count"]
-                sales_by_month[month_key]["revenue"] += sale["total_amount"]
+            # skip sales older than ~6 months
+            if ((today.year - sale_date.year) * 12 + (today.month - sale_date.month)) >= 6:
+                continue
+            month_key = sale_date.strftime("%b %Y")
+            sales_by_month[month_key]["volume"] += sale.get("coconut_count", 0)
+            sales_by_month[month_key]["revenue"] += sale.get("total_amount", 0)
         data = []
         for i in range(5, -1, -1):
             month = today - datetime.timedelta(days=30 * i)

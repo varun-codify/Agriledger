@@ -70,3 +70,6 @@ local_probe*.py
 # Next.js frontend (not deployed with main app)
 agriledger-next/
 .vercel
+
+# Local agent tooling
+.freebuff/

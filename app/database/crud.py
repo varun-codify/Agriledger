@@ -30,6 +30,22 @@ logger = logging.getLogger(__name__)
 _USER_CACHE: dict[str, tuple[float, User | None]] = {}
 _SEEDED_FARMS: set[tuple[str, str]] = set()
 
+# Short-lived read caches for hot, rarely-changing rows. Every page load reads
+# farm settings; milk rate tables are re-read on each rate-var recompute (e.g.
+# per keystroke). Caching removes a MongoDB round-trip per call; writers
+# invalidate their key so a saved change is visible immediately.
+_CACHE_TTL_SECONDS = 60.0
+_FARM_CACHE: dict[str, tuple[float, Farm | None]] = {}
+_MILK_RATE_CACHE: dict[tuple[str, str], tuple[float, MilkSocietyRate | None]] = {}
+
+
+def _cache_get(cache: dict, key, ttl: float = _CACHE_TTL_SECONDS):
+    """Return (hit, value); value is None-safe (a cached miss is a hit)."""
+    entry = cache.get(key)
+    if entry is not None and (time.time() - entry[0] < ttl):
+        return True, entry[1]
+    return False, None
+
 
 class DatabaseUnavailableError(Exception):
     """Raised when MongoDB cannot be reached (as opposed to 'row not found')."""
@@ -77,13 +93,23 @@ async def get_user_by_email(email: str) -> User | None:
 
 
 async def get_farm(farm_id: str) -> Farm | None:
-    """Fetch a farm's settings (name, location, size) by farm_id."""
+    """Fetch a farm's settings (name, location, size) by farm_id (60s cache)."""
+    hit, cached = _cache_get(_FARM_CACHE, farm_id)
+    if hit:
+        return cached
     try:
         db = get_db()
-        return await db.farms.find_one({"farm_id": farm_id}, {"_id": 0})
+        farm = await db.farms.find_one({"farm_id": farm_id}, {"_id": 0})
     except Exception as e:
         logging.exception(f"Error fetching farm: {e}")
         return None
+    # Only cache definitive results, never errors.
+    _FARM_CACHE[farm_id] = (time.time(), farm)
+    return farm
+
+
+def invalidate_farm_cache(farm_id: str) -> None:
+    _FARM_CACHE.pop(farm_id, None)
 
 
 async def upsert_farm(farm_id: str, settings: dict) -> bool:
@@ -95,6 +121,7 @@ async def upsert_farm(farm_id: str, settings: dict) -> bool:
             {"$set": {"farm_id": farm_id, **settings}},
             upsert=True,
         )
+        invalidate_farm_cache(farm_id)
         return True
     except Exception as e:
         logging.exception(f"Error saving farm: {e}")
@@ -164,6 +191,8 @@ async def update_user_farm_id(email: str, farm_id: str) -> bool:
         result = await db.users.update_one(
             {"email": email}, {"$set": {"farm_id": farm_id}}
         )
+        # The cached user would otherwise serve the old farm for up to 60s.
+        invalidate_user_cache(email)
         return result.modified_count > 0
     except Exception as e:
         logging.exception(f"Error updating user farm: {e}")
@@ -189,11 +218,13 @@ async def create_user(user: User) -> bool:
         return False
 
 
-async def get_all_cattle(farm_id: str) -> list[Cattle]:
+async def get_all_cattle(farm_id: str, *, limit: Optional[int] = None) -> list[Cattle]:
     try:
         db = get_db()
         cursor = db.cattle.find({"farm_id": farm_id}, {"_id": 0})
-        return await cursor.to_list(length=None)
+        if limit is not None:
+            cursor = cursor.limit(limit)
+        return await cursor.to_list(length=limit)
     except Exception as e:
         logging.exception(f"Error fetching cattle: {e}")
         return []
@@ -223,6 +254,8 @@ async def update_user_profile(
         if not updates:
             return True
         result = await db.users.update_one({"email": email}, {"$set": updates})
+        # Keep the cached user in sync (name/phone changed).
+        invalidate_user_cache(email)
         return result.matched_count > 0 or result.modified_count > 0
     except Exception as e:
         logging.exception(f"Error updating user profile: {e}")
@@ -244,11 +277,13 @@ async def update_cattle(
         return False
 
 
-async def get_all_crops(farm_id: str) -> list[Crop]:
+async def get_all_crops(farm_id: str, *, limit: Optional[int] = None) -> list[Crop]:
     try:
         db = get_db()
         cursor = db.crops.find({"farm_id": farm_id}, {"_id": 0})
-        return await cursor.to_list(length=None)
+        if limit is not None:
+            cursor = cursor.limit(limit)
+        return await cursor.to_list(length=limit)
     except Exception as e:
         logging.exception(f"Error fetching crops: {e}")
         return []
@@ -279,14 +314,42 @@ async def update_crop(
         return False
 
 
-async def get_all_transactions(farm_id: str) -> list[Transaction]:
+async def get_all_transactions(
+    farm_id: str,
+    type: Optional[str] = None,
+    *,
+    limit: Optional[int] = None,
+    sort_date_desc: bool = False,
+    projection: Optional[dict] = None,
+) -> list[Transaction]:
+    """All transactions for a farm; optional ``type`` filter pushed to MongoDB.
+
+    ``limit`` bounds the result; ``sort_date_desc`` orders newest-first by
+    ``date``; ``projection`` trims returned fields (``_id`` always excluded).
+    All optional � defaults preserve the full, natural-order result.
+    """
     try:
         db = get_db()
-        cursor = db.transactions.find({"farm_id": farm_id}, {"_id": 0})
-        return await cursor.to_list(length=None)
+        query: dict = {"farm_id": farm_id}
+        if type in ("income", "expense"):
+            query["type"] = type
+        proj = {"_id": 0, **(projection or {})}
+        cursor = db.transactions.find(query, proj)
+        if sort_date_desc:
+            cursor = cursor.sort("date", -1)
+        if limit is not None:
+            cursor = cursor.limit(limit)
+        return await cursor.to_list(length=limit)
     except Exception as e:
         logging.exception(f"Error fetching transactions: {e}")
         return []
+
+
+async def get_recent_transactions(farm_id: str, limit: int = 5) -> list[Transaction]:
+    """Most recent transactions for a farm (newest first by ``date``), DB-bounded."""
+    return await get_all_transactions(
+        farm_id, limit=limit, sort_date_desc=True
+    )
 
 
 async def create_transaction(transaction: Transaction) -> bool:
@@ -316,11 +379,13 @@ async def delete_transactions_by_note(farm_id: str, note_prefix: str) -> int:
         return 0
 
 
-async def get_all_coconut_sales(farm_id: str) -> list[CoconutSale]:
+async def get_all_coconut_sales(farm_id: str, *, limit: Optional[int] = None) -> list[CoconutSale]:
     try:
         db = get_db()
         cursor = db.coconut_sales.find({"farm_id": farm_id}, {"_id": 0})
-        return await cursor.to_list(length=None)
+        if limit is not None:
+            cursor = cursor.limit(limit)
+        return await cursor.to_list(length=limit)
     except Exception as e:
         logging.exception(f"Error fetching coconut sales: {e}")
         return []
@@ -336,11 +401,13 @@ async def create_coconut_sale(sale: CoconutSale) -> bool:
         return False
 
 
-async def get_all_milk_sales(farm_id: str) -> list[MilkSale]:
+async def get_all_milk_sales(farm_id: str, *, limit: Optional[int] = None) -> list[MilkSale]:
     try:
         db = get_db()
         cursor = db.milk_sales.find({"farm_id": farm_id}, {"_id": 0})
-        return await cursor.to_list(length=None)
+        if limit is not None:
+            cursor = cursor.limit(limit)
+        return await cursor.to_list(length=limit)
     except Exception as e:
         logging.exception(f"Error fetching milk sales: {e}")
         return []
@@ -387,15 +454,25 @@ async def delete_milk_sale(sale_id: str, farm_id: Optional[str] = None) -> bool:
 
 
 async def get_milk_rate_table(farm_id: str, society: str) -> MilkSocietyRate | None:
-    """Fetch the fat%-slab rate table for one society."""
+    """Fetch the fat%-slab rate table for one society (60s cache).
+
+    Called from the ``suggested_rate`` async var, which re-evaluates on every
+    fat%/society change; caching avoids a MongoDB round-trip per keystroke.
+    """
+    key = (farm_id, society)
+    hit, cached = _cache_get(_MILK_RATE_CACHE, key)
+    if hit:
+        return cached
     try:
         db = get_db()
-        return await db.milk_rate_tables.find_one(
+        table = await db.milk_rate_tables.find_one(
             {"farm_id": farm_id, "society": society}, {"_id": 0}
         )
     except Exception as e:
         logging.exception(f"Error fetching milk rate table: {e}")
         return None
+    _MILK_RATE_CACHE[key] = (time.time(), table)
+    return table
 
 
 async def upsert_milk_rate_table(
@@ -415,17 +492,21 @@ async def upsert_milk_rate_table(
             {"$set": {"farm_id": farm_id, "society": society, "slabs": clean_slabs}},
             upsert=True,
         )
+        # Drop the cached read so the new slabs are visible immediately.
+        _MILK_RATE_CACHE.pop((farm_id, society), None)
         return True
     except Exception as e:
         logging.exception(f"Error saving milk rate table: {e}")
         return False
 
 
-async def get_all_breeding_cycles(farm_id: str) -> list[BreedingCycle]:
+async def get_all_breeding_cycles(farm_id: str, *, limit: Optional[int] = None) -> list[BreedingCycle]:
     try:
         db = get_db()
         cursor = db.breeding_cycles.find({"farm_id": farm_id}, {"_id": 0})
-        return await cursor.to_list(length=None)
+        if limit is not None:
+            cursor = cursor.limit(limit)
+        return await cursor.to_list(length=limit)
     except Exception as e:
         logging.exception(f"Error fetching breeding cycles: {e}")
         return []
@@ -513,11 +594,13 @@ async def update_feed_stock(
         return False
 
 
-async def get_feed_consumptions(farm_id: str) -> list[FeedConsumption]:
+async def get_feed_consumptions(farm_id: str, *, limit: Optional[int] = None) -> list[FeedConsumption]:
     try:
         db = get_db()
         cursor = db.feed_consumptions.find({"farm_id": farm_id}, {"_id": 0})
-        return await cursor.to_list(length=None)
+        if limit is not None:
+            cursor = cursor.limit(limit)
+        return await cursor.to_list(length=limit)
     except Exception as e:
         logging.exception(f"Error fetching feed consumptions: {e}")
         return []

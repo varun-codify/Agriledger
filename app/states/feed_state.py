@@ -6,6 +6,7 @@ and home-grown crops (CropState). All intelligence is rule-based and works
 fully offline.
 """
 
+import asyncio
 import datetime
 import logging
 from collections import defaultdict
@@ -209,11 +210,20 @@ class FeedState(rx.State):
     async def fetch_feed_data(self):
         auth = await self.get_state(AuthState)
         await crud.ensure_farm_seed("feed_types", auth.farm_id, DEFAULT_FEED_TYPES)
-        self.feed_types = await crud.get_feed_types(farm_id=auth.farm_id)
-        self.inventory = await crud.get_feed_stock(farm_id=auth.farm_id)
-        self.consumptions = await crud.get_feed_consumptions(farm_id=auth.farm_id)
-        self.feeding_plans = await crud.get_feeding_plans(farm_id=auth.farm_id)
-        self.crop_sync_markers = await crud.get_feed_sync_markers(farm_id=auth.farm_id)
+        # Five independent collections — fetch concurrently, not sequentially.
+        (
+            self.feed_types,
+            self.inventory,
+            self.consumptions,
+            self.feeding_plans,
+            self.crop_sync_markers,
+        ) = await asyncio.gather(
+            crud.get_feed_types(farm_id=auth.farm_id),
+            crud.get_feed_stock(farm_id=auth.farm_id),
+            crud.get_feed_consumptions(farm_id=auth.farm_id),
+            crud.get_feeding_plans(farm_id=auth.farm_id),
+            crud.get_feed_sync_markers(farm_id=auth.farm_id),
+        )
 
     # ── Feed type CRUD ────────────────────────────────────────────────
 
@@ -613,7 +623,9 @@ class FeedState(rx.State):
         if await crud.create_feed_consumption(consumption):
             self.consumptions.append(consumption)
             # Deduct from stock (earliest-expiring batch first).
-            self._deduct_stock(ft["id"], self.feeding_qty)
+            # _deduct_stock is async: must await so stock is updated AND the
+            # per-batch MongoDB writes run (otherwise the coroutine is dropped).
+            await self._deduct_stock(ft["id"], self.feeding_qty)
             self.feeding_success = (
                 f"✓ {animal_name} · {self.feeding_qty} {ft['unit']} {ft['name']}"
             )
@@ -632,13 +644,17 @@ class FeedState(rx.State):
             key=lambda s: (s.get("expiry_date") or "9999-12-31", s["purchase_date"])
         )
         remaining = qty
+        updates = []
         for batch in batches:
             if remaining <= 0:
                 break
             take = min(batch["quantity"], remaining)
             batch["quantity"] = round(batch["quantity"] - take, 3)
             remaining = round(remaining - take, 3)
-            await crud.update_feed_stock(batch["id"], {"quantity": batch["quantity"]})
+            # distinct doc per batch -> collect then write concurrently
+            updates.append(crud.update_feed_stock(batch["id"], {"quantity": batch["quantity"]}))
+        if updates:
+            await asyncio.gather(*updates)
 
     # ── Feeding plans ─────────────────────────────────────────────────
 

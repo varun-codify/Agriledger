@@ -139,6 +139,7 @@ def install_app_button(compact: bool = False) -> rx.Component:
             on_click=UIState.install_app,
             title="Install AgriLedger on this device",
             aria_label="Install AgriLedger as an app",
+            custom_attrs={"data-agriledger-install": "1"},
             class_name="flex items-center gap-1.5 rounded-lg p-2 text-emerald-600 hover:bg-emerald-50 transition-colors dark:hover:bg-emerald-950",
         )
     else:
@@ -148,6 +149,7 @@ def install_app_button(compact: bool = False) -> rx.Component:
             on_click=UIState.install_app,
             title="Install AgriLedger on this device",
             aria_label="Install AgriLedger as an app",
+            custom_attrs={"data-agriledger-install": "1"},
             class_name=f"flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 {BTN_PRIMARY}",
         )
     return rx.cond(

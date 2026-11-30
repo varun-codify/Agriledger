@@ -19,6 +19,9 @@ from app.states.auth_state import AuthState
 
 _WEATHER_CACHE: dict | None = None
 _WEATHER_CACHE_TIME: float = 0.0
+# Reuse one connection-pooled async client across calls instead of building
+# (and tearing down) a new httpx.AsyncClient every time weather is refreshed.
+_WEATHER_HTTP = httpx.AsyncClient(timeout=4.0)
 
 
 class CurrentWeather(TypedDict):
@@ -346,17 +349,16 @@ class CropState(rx.State):
                 "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max",
                 "timezone": "auto",
             }
-            async with httpx.AsyncClient(timeout=4.0) as client:
-                response = await client.get(
-                    "https://api.open-meteo.com/v1/forecast", params=params
-                )
-                response.raise_for_status()
-                data = response.json()
-                cleaned = _clean_weather_data(data)
-                _WEATHER_CACHE = cleaned
-                _WEATHER_CACHE_TIME = now
-                self.weather_data = cleaned
-                self.weather_loading = False
+            response = await _WEATHER_HTTP.get(
+                "https://api.open-meteo.com/v1/forecast", params=params
+            )
+            response.raise_for_status()
+            data = response.json()
+            cleaned = _clean_weather_data(data)
+            _WEATHER_CACHE = cleaned
+            _WEATHER_CACHE_TIME = now
+            self.weather_data = cleaned
+            self.weather_loading = False
         except Exception as e:
             logging.exception(f"Failed to fetch weather data: {e}")
             self.weather_loading = False
