@@ -1,4 +1,4 @@
-﻿"""AG Grid table for breeding cycles with sorting, filtering, and export."""
+"""AG Grid table for breeding cycles with sorting, filtering, and export."""
 
 import reflex as rx
 

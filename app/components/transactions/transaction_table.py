@@ -1,4 +1,4 @@
-﻿"""AG Grid table for transactions with sorting, filtering, and CSV export."""
+"""AG Grid table for transactions with sorting, filtering, and CSV export."""
 
 import reflex as rx
 

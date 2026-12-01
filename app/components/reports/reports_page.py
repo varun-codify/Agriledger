@@ -1,4 +1,4 @@
-﻿"""Reports & Export page with PDF and Excel generation.
+"""Reports & Export page with PDF and Excel generation.
 
 Provides comprehensive farm reports with financial summaries,
 animal profitability, and exportable formats.

@@ -1,4 +1,4 @@
-﻿"""Milk & Society Bills page.
+"""Milk & Society Bills page.
 
 Records milk deliveries from the society's bill slip (Aavin, Hatsun, etc.),
 with optional OCR scanning so the farmer spends seconds on data entry.

@@ -1,4 +1,4 @@
-﻿import reflex as rx
+import reflex as rx
 
 from app.states.cattle_state import CattleState
 from app.states.milk_state import DEFAULT_SOCIETIES

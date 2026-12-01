@@ -1,0 +1,35 @@
+{
+  "hosting": {
+    "public": ".web/public",
+    "ignore": [
+      "404s",
+      "**/*.html"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "function": "api"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**/*.(png|jpg|jpeg|svg|gif|webp|ico)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "max-age=31536000, public"
+          }
+        ]
+      },
+      {
+        "source": "**/*.(js|css|json|wasm)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "max-age=86400, public"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-﻿"""Feed module dialogs: add feed type, add stock, create feeding plan.
+"""Feed module dialogs: add feed type, add stock, create feeding plan.
 
 Uses the shared animated modal shell from ``common``.
 """

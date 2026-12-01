@@ -1,4 +1,4 @@
-﻿"""Feed Intelligence pages.
+"""Feed Intelligence pages.
 
 - ``Operations`` tab — daily operations: overview cards, daily feeding,
   inventory (incl. crops→feed stock), feeding plans, AI advisor, reports.

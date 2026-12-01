@@ -1,4 +1,4 @@
-﻿"""AI-Powered Hybrid Crop Health, Disease Prediction & Verification Engine UI Component."""
+"""AI-Powered Hybrid Crop Health, Disease Prediction & Verification Engine UI Component."""
 
 import reflex as rx
 

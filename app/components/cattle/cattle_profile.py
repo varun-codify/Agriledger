@@ -1,4 +1,4 @@
-﻿import reflex as rx
+import reflex as rx
 
 from app.components.cattle.cattle_profitability import cattle_profitability_section
 from app.components.layout import dashboard_layout

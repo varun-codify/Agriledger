@@ -1,4 +1,4 @@
-﻿"""Feed Intelligence panels.
+"""Feed Intelligence panels.
 
 Farmer-first UI: big buttons, minimal typing, icons over text.
 Daily feeding is a 3-tap flow — tap animal → tap feed → tap quantity → Record.

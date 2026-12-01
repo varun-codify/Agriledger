@@ -1,4 +1,4 @@
-﻿"""Enhanced AI Insights page with conversational Q&A chatbot.
+"""Enhanced AI Insights page with conversational Q&A chatbot.
 
 Provides a chat interface where farmers can ask questions about their farm data
 and get AI-powered answers. Also shows health score, recommendations, and tips.

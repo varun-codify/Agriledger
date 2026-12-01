@@ -1,4 +1,4 @@
-﻿import reflex as rx
+import reflex as rx
 
 from app.components.breeding.breeding_table import breeding_grid
 from app.components.common import segmented_control

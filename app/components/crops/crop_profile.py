@@ -1,4 +1,4 @@
-﻿import reflex as rx
+import reflex as rx
 
 from app.components.layout import dashboard_layout
 from app.states.crop_state import CropState

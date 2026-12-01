@@ -1,4 +1,4 @@
-﻿import reflex as rx
+import reflex as rx
 
 from app.components.common import install_app_button
 from app.components.quick_add import quick_add_dialog

@@ -1,4 +1,4 @@
-﻿"""Cattle profitability per animal — displays pre-computed profit data."""
+"""Cattle profitability per animal — displays pre-computed profit data."""
 
 import reflex as rx
 

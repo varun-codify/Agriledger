@@ -1,4 +1,4 @@
-﻿import reflex as rx
+import reflex as rx
 
 from app.components.common import BTN_PRIMARY, BTN_SECONDARY
 from app.states.transaction_state import TransactionState

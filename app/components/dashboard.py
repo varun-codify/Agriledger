@@ -1,4 +1,4 @@
-﻿import reflex as rx
+import reflex as rx
 
 from app.components.common import empty_state
 from app.states.breeding_state import BreedingState

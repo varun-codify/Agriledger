@@ -1,4 +1,4 @@
-﻿"""Milk quality prediction analytics.
+"""Milk quality prediction analytics.
 
 Shows fat % and SNF % trends, quality scores, and predictions.
 """

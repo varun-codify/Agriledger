@@ -1,4 +1,4 @@
-﻿"""Small shared UI building blocks used across pages."""
+"""Small shared UI building blocks used across pages."""
 
 import reflex as rx
 

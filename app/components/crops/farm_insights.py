@@ -1,4 +1,4 @@
-﻿import reflex as rx
+import reflex as rx
 
 from app.states.crop_state import CropState
 

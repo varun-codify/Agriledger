@@ -1,4 +1,4 @@
-﻿import reflex as rx
+import reflex as rx
 
 from app.components.cattle.cattle_table import cattle_grid
 from app.components.common import BTN_PRIMARY, BTN_SECONDARY, INPUT_BASE, empty_state, segmented_control, spinner

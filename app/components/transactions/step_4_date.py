@@ -1,4 +1,4 @@
-﻿import datetime
+import datetime
 
 import reflex as rx
 

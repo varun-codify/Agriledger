@@ -1,4 +1,4 @@
-﻿"""Settings page with profile, farm details, data management, and integrations."""
+"""Settings page with profile, farm details, data management, and integrations."""
 
 import reflex as rx
 
