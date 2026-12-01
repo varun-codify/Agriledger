@@ -31,7 +31,12 @@ jobs:
       - name: Run Pytest Test Suite
         env:
           TESTING: "true"
+          APP_ENV: "development"
           SECRET_KEY: "test-secret-key-for-ci"
+          MONGODB_URI: "mongodb://localhost:27017/agriledger_db"
+          MONGODB_DATABASE: "agriledger"
+          GEMINI_API_KEY: "test-gemini-key"
+          GEMINI_MODEL: "gemini-3.1-flash-lite"
           PYTHONPATH: "."
         run: |
           python -m pytest -v

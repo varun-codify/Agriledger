@@ -21,12 +21,13 @@ def _is_production() -> bool:
 
 def _get_env(key: str, default: str = "", required: bool = False) -> str:
     """Get an environment variable; required vars fail fast in production."""
-    value = os.getenv(key, default)
-    if required and not value:
+    raw = os.getenv(key)
+    is_set = bool(raw)  # True only if explicitly set to a non-empty value
+    if required and not is_set:
         if _is_production():
             raise RuntimeError(f"Required environment variable '{key}' is not set.")
         logger.warning(f"Required environment variable '{key}' is not set.")
-    return value
+    return raw if is_set else default
 
 
 def _load_secret_key() -> str:
@@ -45,8 +46,8 @@ def _load_cors_origins() -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class MongoDBConfig:
-    uri: str = field(default_factory=lambda: _get_env("MONGODB_URI", "mongodb://localhost:27017/agriledger_db"))
-    database_name: str = field(default_factory=lambda: _get_env("MONGODB_DATABASE", "agriledger"))
+    uri: str = field(default_factory=lambda: _get_env("MONGODB_URI", "mongodb://localhost:27017/agriledger_db", required=True))
+    database_name: str = field(default_factory=lambda: _get_env("MONGODB_DATABASE", "agriledger", required=True))
 
 
 # Ordered fallbacks tried when the configured Gemini model is deprecated,
