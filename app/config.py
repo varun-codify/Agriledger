@@ -46,7 +46,7 @@ def _load_cors_origins() -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class MongoDBConfig:
-    uri: str = field(default_factory=lambda: _get_env("MONGODB_URI", "mongodb://localhost:27017/agriledger_db", required=True))
+    uri: str = field(default_factory=lambda: _get_env("MONGODB_URI", "", required=True))
     database_name: str = field(default_factory=lambda: _get_env("MONGODB_DATABASE", "agriledger", required=True))
 
 

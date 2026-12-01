@@ -82,6 +82,9 @@ def get_db_client() -> AsyncIOMotorClient | None:
             reset_db_client()
 
     if _client is None:
+        # No URI configured (e.g. during Docker build) — skip client creation
+        if not config.mongodb.uri:
+            return None
         try:
             _client = AsyncIOMotorClient(
                 config.mongodb.uri,

@@ -4,6 +4,9 @@
 
 FROM python:3.11-slim
 
+# Cache bust: rebuild everything after this point
+ARG CACHEBUST=1
+
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     NODE_MAJOR=20 \
