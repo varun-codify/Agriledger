@@ -27,6 +27,13 @@ COPY . .
 
 # Compile the frontend bundle into .web/_static. The app imports cleanly
 # without touching the database (lazy clients), so this works at build time.
+# Ensure unzip is present (belt-and-suspenders; Render's layer cache has
+# previously served a stale apt layer missing unzip).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && which unzip
+
 # A non-root user owns the tree so the running server never needs root.
 RUN useradd --create-home --shell /bin/bash appuser \
     && reflex export --frontend-only --no-zip \
