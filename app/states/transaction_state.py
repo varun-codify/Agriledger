@@ -80,7 +80,7 @@ class TransactionState(rx.State):
                 cat_name = cat.get("name", "")
             elif cat:
                 cat_name = str(cat)
-            
+
             amount_val = tx.get("amount", 0) if isinstance(tx, dict) else getattr(tx, "amount", 0)
             date_val = tx.get("date", "") if isinstance(tx, dict) else getattr(tx, "date", "")
             type_val = tx.get("type", "") if isinstance(tx, dict) else getattr(tx, "type", "")

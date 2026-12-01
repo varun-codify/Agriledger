@@ -199,7 +199,11 @@ async def health_check():
 # ─── Auth & User Endpoints ─────────────────────────────────────────────
 
 
-@app.post("/users/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@app.post(
+        "/users/register",
+        response_model=UserOut,
+        status_code=status.HTTP_201_CREATED,
+    )
 async def register_user(user: UserCreate, db: AsyncIOMotorDatabase = Depends(get_db)):
     _validate_email(user.email)
     email = user.email.strip().lower()
@@ -233,7 +237,8 @@ async def register_user(user: UserCreate, db: AsyncIOMotorDatabase = Depends(get
 async def login(creds: LoginRequest, db: AsyncIOMotorDatabase = Depends(get_db)):
     _validate_email(creds.email)
     user = await db.users.find_one({"email": creds.email.strip().lower()})
-    if not user or not await verify_password_async(creds.password, user.get("password", "")):
+    if not user or not await verify_password_async(creds.password, user.get("password", "")) \
+    :
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -461,6 +466,7 @@ async def get_summary(current_user: dict = Depends(get_current_user)):
     total_income = sum(
         float(t.get("amount", 0) or 0) for t in transactions if t.get("type") == "income"
     )
+
     total_expenses = sum(
         float(t.get("amount", 0) or 0)
         for t in transactions
@@ -648,7 +654,7 @@ async def get_weather(
                     alert = "Rain forecast: hold pesticide spraying today."
                 elif temp > 35:
                     condition = "Hot"
-                    alert = "Heat stress warning: ensure extra drinking water for livestock."
+                    alert = "Heat stress warning: ensure extra drinking water for \nlivestock."
                 else:
                     condition = "Clear / Fair"
                     alert = "Optimal weather conditions for field activities."
